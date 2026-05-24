@@ -1,6 +1,6 @@
 {
   "name": "@upland/auth",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Shared auth library for the Upland Workshop app suite. One frozen JWT contract, fail-closed gates, defensive permission reads.",
   "private": true,
   "main": "dist/index.js",

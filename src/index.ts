@@ -1,24 +1,38 @@
 // @upland/auth — shared auth library for the Upland Workshop app suite.
 //
-// One frozen JWT contract: {sub, role, name} for humans, {sub, aud: "service"}
-// for services. Fail-closed app-access gate. Defensive permission reads.
-// Storage-agnostic — apps provide getUser/getAccess callbacks.
+// One frozen JWT contract: {sub, role, name} for humans,
+// {sub, aud: "service"} for services. Shape enforced at the verify
+// boundary, not by every gate. Fail-closed app-access gate. Defensive
+// permission reads. Storage-agnostic — apps implement AuthStorage.
 //
 // See the auth philosophy doc in upland-odin for the model this encodes.
 
 export { createJWT, createServiceToken, verifyJWT } from "./jwt"
 export { getAuth } from "./extract"
-export type { Headers } from "./extract"
-export { isSuperadmin, isStaff, isService, isHuman } from "./roles"
-export { getPermission, setPermission } from "./permissions"
+export { isSuperadmin, isStaff, isService, isTeam, hasRole } from "./roles"
+export { getPermission, readPermissions, setPermission } from "./permissions"
 export { checkAccess, checkSuperadmin } from "./gate"
-export type { CheckOptions, Decision } from "./gate"
-export { hashPassword, verifyPassword } from "./passwords"
+export {
+  hashPassword,
+  hashPasswordSync,
+  verifyPassword,
+  verifyPasswordSync,
+} from "./passwords"
 export type {
-  AuthPayload,
-  Role,
-  UserRecord,
+  CheckOptions,
+  Decision,
+  DecisionOk,
+  DecisionFail,
+  SuperadminOptions,
+} from "./gate"
+export { SERVICE_AUD, SERVICE_SUB_PREFIX } from "./types"
+export type {
   AppAccessRow,
-  GetUser,
-  GetAccess,
+  AuthPayload,
+  AuthStorage,
+  HttpHeaders,
+  HumanPayload,
+  Role,
+  ServicePayload,
+  UserRecord,
 } from "./types"
