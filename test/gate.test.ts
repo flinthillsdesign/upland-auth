@@ -167,6 +167,24 @@ test("checkAccess: fail-closed on malformed token_invalid_before (NaN cutoff)", 
   if (!d.ok) assert.equal(d.status, 401)
 })
 
+test("checkAccess: token minted earlier in the same second as revocation is revoked", async () => {
+  // iat is whole seconds; the cutoff is milliseconds. A token minted at
+  // T.100 and a revocation at T.900 share the second T — the token must
+  // not survive (the cutoff rounds up).
+  const auth = verifyJWT(
+    createJWT({ sub: "user-staff", role: "staff", name: "Joel" }),
+  )
+  assert.ok(auth)
+  const sameSecond = new Date(auth.iat * 1000 + 900).toISOString()
+  const u: UserRecord = { ...staff, token_invalid_before: sameSecond }
+  const storage = makeStorage([u], [
+    { user_id: "user-staff", app: "odin", permissions: null },
+  ])
+  const d = await checkAccess(auth, { app: "odin", storage })
+  assert.equal(d.ok, false)
+  if (!d.ok) assert.equal(d.status, 401)
+})
+
 test("checkAccess: tolerates past token_invalid_before (older than iat)", async () => {
   const token = createJWT({ sub: "user-staff", role: "staff", name: "Joel" })
   const auth = verifyJWT(token)

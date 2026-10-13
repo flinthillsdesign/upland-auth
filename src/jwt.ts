@@ -27,45 +27,24 @@ const SERVICE_EXPIRY = "5m"
 // contract stays narrow.
 const ALGORITHM = "HS256" as const
 
-const DEV_SECRET_SENTINEL = "dev-secret-change-me"
 // Below this length the secret is almost certainly a placeholder ("x",
 // "secret", a forgotten test value). 32 chars is the standard floor for
 // HS256 (matches the HMAC block size).
 const MIN_SECRET_LENGTH = 32
 
-// Module-scoped — survives one process, fires once. globalThis works too
-// but is for cross-realm coordination (vm contexts, workers) which isn't
-// in play here.
-let devSecretWarned = false
-let weakSecretWarned = false
-
+// Fail closed: with no secret, or a placeholder one, nothing is signed and
+// nothing verifies (verifyJWT's catch turns the throw into null). There is
+// no fallback secret — a published one would let anyone forge a token.
+// Test runners (NODE_ENV=test) may use a short fixture secret.
 function getSecret(): string {
-  return process.env.JWT_SECRET || DEV_SECRET_SENTINEL
-}
-
-// Caller passes the secret it already read, so we don't double-fetch env.
-function warnOnSuspectSecret(secret: string): void {
-  if (
-    !devSecretWarned &&
-    secret === DEV_SECRET_SENTINEL &&
-    process.env.NODE_ENV === "production"
-  ) {
-    devSecretWarned = true
-    console.warn(
-      "[upland-auth] JWT_SECRET not set in production — using dev fallback. Tokens are not secure.",
+  const secret = process.env.JWT_SECRET ?? ""
+  if (!secret) throw new Error("[upland-auth] JWT_SECRET is not set")
+  if (secret.length < MIN_SECRET_LENGTH && process.env.NODE_ENV !== "test") {
+    throw new Error(
+      `[upland-auth] JWT_SECRET is shorter than ${MIN_SECRET_LENGTH} chars`,
     )
   }
-  if (
-    !weakSecretWarned &&
-    secret !== DEV_SECRET_SENTINEL &&
-    secret.length < MIN_SECRET_LENGTH &&
-    process.env.NODE_ENV === "production"
-  ) {
-    weakSecretWarned = true
-    console.warn(
-      `[upland-auth] JWT_SECRET is shorter than ${MIN_SECRET_LENGTH} chars — likely a placeholder. Tokens are signed but weakly.`,
-    )
-  }
+  return secret
 }
 
 // Mint a human JWT. Always sets iat (jsonwebtoken default) — the verifier
@@ -75,11 +54,9 @@ export function createJWT(payload: {
   role: Role
   name: string
 }): string {
-  const secret = getSecret()
-  warnOnSuspectSecret(secret)
   return jwt.sign(
     { sub: payload.sub, role: payload.role, name: payload.name },
-    secret,
+    getSecret(),
     { expiresIn: HUMAN_EXPIRY, algorithm: ALGORITHM },
   )
 }
@@ -89,7 +66,6 @@ export function createJWT(payload: {
 // contract self-documenting in any token-decoder tool.
 export function createServiceToken(callerName: string): string {
   const secret = getSecret()
-  warnOnSuspectSecret(secret)
   const sub = callerName.startsWith(SERVICE_SUB_PREFIX)
     ? callerName
     : `${SERVICE_SUB_PREFIX}${callerName}`

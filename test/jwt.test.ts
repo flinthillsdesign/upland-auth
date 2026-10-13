@@ -5,8 +5,7 @@ import { test } from "node:test"
 import { strict as assert } from "node:assert"
 
 // Force a deterministic, well-formed (length-32) secret for the test
-// process before requiring the lib so the short-secret warning doesn't
-// fire and the warnings flags stay clean.
+// process before requiring the lib.
 process.env.JWT_SECRET = "test-secret-12345678901234567890"
 process.env.NODE_ENV = "test"
 
@@ -150,4 +149,45 @@ test("verifyJWT rejects a human token missing the name field", () => {
     { algorithm: "HS256" },
   )
   assert.equal(verifyJWT(noName), null)
+})
+
+// Runs fn with JWT_SECRET / NODE_ENV swapped, then restores them.
+function withEnv(env: Record<string, string | undefined>, fn: () => void) {
+  const saved = { JWT_SECRET: process.env.JWT_SECRET, NODE_ENV: process.env.NODE_ENV }
+  const set = (k: string, v: string | undefined) => {
+    if (v === undefined) delete process.env[k]
+    else process.env[k] = v
+  }
+  try {
+    for (const [k, v] of Object.entries(env)) set(k, v)
+    fn()
+  } finally {
+    for (const [k, v] of Object.entries(saved)) set(k, v)
+  }
+}
+
+test("no JWT_SECRET: minting throws and nothing verifies (no fallback secret)", () => {
+  const token = createJWT({ sub: "user-1", role: "staff", name: "Joel" })
+  const jwt = require("jsonwebtoken")
+  const forged = jwt.sign({ sub: "service-x" }, "dev-secret-change-me", {
+    algorithm: "HS256",
+    audience: SERVICE_AUD,
+  })
+  for (const secret of [undefined, ""]) {
+    withEnv({ JWT_SECRET: secret, NODE_ENV: "production" }, () => {
+      assert.throws(() => createJWT({ sub: "user-1", role: "staff", name: "Joel" }))
+      assert.throws(() => createServiceToken("odin"))
+      assert.equal(verifyJWT(token), null)
+      assert.equal(verifyJWT(forged), null)
+    })
+  }
+})
+
+test("short JWT_SECRET is refused outside tests", () => {
+  withEnv({ JWT_SECRET: "too-short", NODE_ENV: "production" }, () => {
+    assert.throws(() => createServiceToken("odin"))
+  })
+  withEnv({ JWT_SECRET: "too-short", NODE_ENV: "test" }, () => {
+    assert.ok(verifyJWT(createServiceToken("odin")))
+  })
 })

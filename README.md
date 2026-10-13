@@ -12,11 +12,11 @@ In a consumer app's `package.json`:
 
 ```json
 "dependencies": {
-  "@upland/auth": "github:flinthillsdesign/upland-auth#v0.2.0"
+  "@upland/auth": "github:flinthillsdesign/upland-auth#v0.3.0"
 }
 ```
 
-Pin to a tag (`#v0.2.0`) so updates are deliberate.
+Pin to a tag (`#v0.3.0`) so updates are deliberate.
 
 ## What it gives you
 
@@ -172,9 +172,9 @@ import { SERVICE_AUD, SERVICE_SUB_PREFIX } from "@upland/auth"
 
 - `JWT_SECRET` — shared across all consumer apps. **Lazy-read on every call** so
   rotation works without process restart. Rotate-rarely-and-redeploy per the
-  runbook in the philosophy doc. In production, the lib warns once if:
-  - The secret is the dev fallback (`"dev-secret-change-me"`), or
-  - The secret is shorter than 32 chars (almost certainly a placeholder).
+  runbook in the philosophy doc. **Required, with no fallback:** if it is unset,
+  or shorter than 32 chars outside `NODE_ENV=test`, minting throws and every
+  token fails to verify.
 
 ## What this lib doesn't do (yet)
 

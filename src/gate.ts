@@ -100,7 +100,10 @@ async function liveRevocationCheck(
   const user = await storage.getUser(auth.sub)
   if (!user) return { ok: false, status: 401, reason: REASON_NO_USER }
   if (user.token_invalid_before) {
-    const cutoff = Math.floor(
+    // Rounded UP: iat is whole seconds, so a token minted earlier in the
+    // same second as the revocation must not survive it. A login in that
+    // same second is turned away too; logging in again a moment later works.
+    const cutoff = Math.ceil(
       new Date(user.token_invalid_before).getTime() / 1000,
     )
     if (!Number.isFinite(cutoff)) {
